@@ -1,10 +1,10 @@
 [package]
 name = "vk_radio"
-version = "1.1.1"
+version = "1.1.2"
 edition = "2021"
 description = "Single-DLL VK Music radio station for GTA VI (build 1.0.2.1 under VODKA / Larp / VISE) with embedded WebView2 tray player"
 license = "MIT"
-repository = "https://github.com/Yuskay0/VK-Radio-GTA-VI"
+repository = "https://github.com/Yuskay0/VK-Music-GTA-VI"
 
 [features]
 dev = []

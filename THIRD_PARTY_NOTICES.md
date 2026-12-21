@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-VK Radio for GTA VI is built upon the following open-source projects and SDKs:
+VK Music for GTA VI is built upon the following open-source projects and SDKs:
 
 1. **GTA VI Spotify Radio** by `c4k3ss` (MIT License)
    https://github.com/c4k3ss/GTA-VI-Spotify-Radio

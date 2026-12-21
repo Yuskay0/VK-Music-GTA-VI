@@ -2,8 +2,7 @@
 //! - System Tray icon (`Shell_NotifyIconW`) with context menu & sign-in balloon tip
 //! - Native Win32 VK Music player window with top control bar (volume slider, adblock toggle,
 //!   VK Mix, VK Music, Extensions folder, 100% mixer reset)
-//! - Statically linked Microsoft Edge WebView2 (`webview2-com` / `WebView2LoaderStatic.lib`)
-//!   with zero external `.exe` and zero external `WebView2Loader.dll`.
+//! - Statically linked Microsoft Edge WebView2 (`webview2-com` / `WebView2LoaderStatic.lib`).
 use crate::adblock;
 use crate::log;
 use std::cell::RefCell;
@@ -498,7 +497,7 @@ impl UiState {
             .any(|e| e.path().join("manifest.json").is_file());
         open_in_shell(&self.extensions.to_string_lossy());
         if !has_any {
-            let title = wide("VK Radio · Расширения браузера");
+            let title = wide("VK Music · Расширения браузера");
             let msg = wide(
                 "Положите распакованную папку любого расширения Chrome/Edge (с файлом manifest.json) \
                  в открывшуюся папку и перезапустите игру — оно автоматически подключится к встроенному VK плееру.\n\n\
@@ -635,18 +634,18 @@ impl UiState {
                 if !self.configured {
                     self.configured = true;
                     let _ = std::fs::write(self.profile.join("configured"), "1");
-                    let title = wide("VK Radio · VK Музыка");
+                    let title = wide("VK Music · GTA VI");
                     unsafe { SetWindowTextW(self.hwnd, title.as_ptr()) };
                     log("player: VK account signed in; session saved to profile");
                 }
             }
             "auth_needed" => {
-                let title = wide("VK Radio · Требуется вход в VK");
+                let title = wide("VK Music · Требуется вход в VK");
                 unsafe { SetWindowTextW(self.hwnd, title.as_ptr()) };
                 let _ = self.events.send(PlayerEvent::AuthNeeded);
                 self.show_tray_balloon(
-                    "VK Radio · Требуется вход",
-                    "Нажмите на значок VK Radio в трее, чтобы войти в аккаунт VK.",
+                    "VK Music · Требуется вход",
+                    "Нажмите на значок VK Music в трее, чтобы войти в аккаунт VK.",
                 );
                 if !self.configured {
                     self.show_window();
@@ -1096,9 +1095,9 @@ fn run_sta_thread(
     }
 
     let title = wide(if configured {
-        "VK Radio · VK Музыка"
+        "VK Music · GTA VI"
     } else {
-        "VK Radio · Вход и настройка"
+        "VK Music · Вход и настройка"
     });
     let hwnd = unsafe {
         CreateWindowExW(
@@ -1205,7 +1204,7 @@ fn run_sta_thread(
         nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
         nid.uCallbackMessage = WM_APP_TRAY;
         nid.hIcon = if !icon_small.is_null() { icon_small } else { icon_big };
-        copy_wide_fixed(&mut nid.szTip, "VK Radio · GTA VI (нажмите, чтобы открыть VK Музыку)");
+        copy_wide_fixed(&mut nid.szTip, "VK Music · GTA VI (нажмите, чтобы открыть)");
         Shell_NotifyIconW(NIM_ADD, &nid) != 0
     };
 
