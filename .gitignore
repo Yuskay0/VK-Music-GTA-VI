@@ -1,0 +1,9 @@
+/asi/target/
+/dist/
+*.log
+*.pdb
+vk_radio_loudness.txt
+vk_radio_volume.txt
+vk_radio_state.json
+.DS_Store
+Thumbs.db

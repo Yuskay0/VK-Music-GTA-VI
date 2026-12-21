@@ -1,0 +1,52 @@
+# VK Radio for GTA VI (1.0.2.1 · VODKA / Larp / VISE)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-x86__64--pc--windows--msvc-orange.svg)](asi/Cargo.toml)
+[![No EXE](https://img.shields.io/badge/Format-Single%20ASI%20(~1%20MB)-brightgreen.svg)](#architecture--security)
+
+[Русская версия](README.md)
+
+Adds a live **VK Music** radio station to GTA VI's radio wheel, routed directly through the game's 3D audio mixer (car speakers, distance attenuation, on-foot headphones), with live track cover art, ITU-R BS.1770-4 loudness normalization, real-time BPM beat tracking, and built-in VK Music ad blocking.
+
+Written in **100% open-source Rust** as a **single standalone `vk_radio.asi`** (~1.5 MiB) with **no separate `.exe`** and no external DLLs.
+
+---
+
+## Installation (2 files)
+
+1. Download `VK-Radio-win-x64.zip` from **[Releases](https://github.com/Yuskay0/VK-Radio-GTA-VI/releases)**.
+2. Copy **2 files** into `%LOCALAPPDATA%\VODKA\mods\` (if upgrading from an older version, delete `VKPlayer.exe` or the `VKPlayer/` folder — your saved VK session is reused automatically):
+   - `vk_radio.asi`
+   - `vk_radio.toml`
+3. Launch GTA VI via VODKA / Larp / VISE:
+   - On first launch, the embedded VK sign-in window opens automatically. Sign in once (password or QR code) and close the window (it minimizes to the system tray).
+   - Select **VK Music** on the radio wheel!
+   - Anytime during gameplay, click the VK Radio tray icon (or press your configured `key_toggle_window` hotkey) to open the VK Music window, switch playlists, adjust volume, or toggle Adblock.
+
+---
+
+## Architecture & Security
+
+- **No standalone `.exe`:** `vk_radio.asi` runs an isolated Win32 STA UI thread hosting Microsoft Edge WebView2 (`WebView2LoaderStatic.lib` is statically linked). Because `msedgewebview2.exe` runs out-of-process, WASAPI Process Loopback captures only VK Music audio without game sounds.
+- **Reproducible CI builds:** [`ci/build-release.yml`](ci/build-release.yml) provides a ready-to-enable GitHub Actions workflow (`.github/workflows/build-release.yml`) for native `windows-latest` MSVC builds with SHA-256 checksums and **GitHub Artifact Attestations** (Sigstore):
+  ```bash
+  gh attestation verify vk_radio.asi --owner Yuskay0
+  ```
+- **Local-only session storage:** VK cookies and session state live strictly in `%LOCALAPPDATA%\VKRadio\Profile\`.
+
+---
+
+## Building from Source
+
+```powershell
+git clone https://github.com/Yuskay0/VK-Radio-GTA-VI.git
+cd VK-Radio-GTA-VI/asi
+cargo test --lib
+cargo build --release --target x86_64-pc-windows-msvc
+```
+
+---
+
+## License & Credits
+
+Licensed under the [MIT License](LICENSE). Built upon [`c4k3ss/GTA-VI-Spotify-Radio`](https://github.com/c4k3ss/GTA-VI-Spotify-Radio) and [`imkyku/gta-vi-soundcloud-radio`](https://github.com/imkyku/gta-vi-soundcloud-radio). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

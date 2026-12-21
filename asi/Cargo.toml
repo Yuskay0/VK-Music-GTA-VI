@@ -1,0 +1,64 @@
+[package]
+name = "vk_radio"
+version = "1.1.0"
+edition = "2021"
+description = "Single-DLL VK Music radio station for GTA VI (build 1.0.2.1 under VODKA / Larp / VISE) with embedded WebView2 tray player"
+license = "MIT"
+repository = "https://github.com/Yuskay0/VK-Radio-GTA-VI"
+
+[features]
+dev = []
+
+[lib]
+name = "vk_radio"
+crate-type = ["cdylib"]
+
+[dependencies]
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Threading",
+  "Win32_System_Memory",
+  "Win32_System_ProcessStatus",
+  "Win32_System_SystemServices",
+  "Win32_System_Diagnostics_Debug",
+  "Win32_Security",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_Kernel",
+  "Win32_System_Performance",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Controls",
+  "Win32_UI_Shell",
+  "Win32_UI_Input",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_Devices_HumanInterfaceDevice",
+  "Win32_Storage_FileSystem",
+  "Win32_System_IO",
+  "Win32_System_Console",
+] }
+windows = { version = "0.62", features = [
+  "Foundation_Collections",
+  "Graphics_Imaging",
+  "Storage_Streams",
+  "Win32_Foundation",
+  "Win32_Media_Audio",
+  "Win32_Networking_WinHttp",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Ole",
+  "Win32_System_Variant",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_PropertiesSystem",
+  "Win32_UI_WindowsAndMessaging",
+] }
+windows-core = "0.62"
+webview2-com = "0.39.1"
+serde_json = "1"
+sha2 = "0.10"
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+strip = "symbols"
+panic = "unwind" # a panic ends only its own thread, not the game
