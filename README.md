@@ -1,5 +1,6 @@
 # VK Radio для GTA VI (1.0.2.1 · VODKA / Larp / VISE)
 
+[![Build & Release](https://github.com/Yuskay0/VK-Radio-GTA-VI/actions/workflows/build-release.yml/badge.svg)](https://github.com/Yuskay0/VK-Radio-GTA-VI/actions/workflows/build-release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-x86__64--pc--windows--msvc-orange.svg)](asi/Cargo.toml)
 [![No EXE](https://img.shields.io/badge/Format-Single%20ASI%20(~1%20MB)-brightgreen.svg)](#как-это-работает-без-exe)
@@ -57,7 +58,7 @@
 ## Безопасность, приватность и проверка чистоты кода
 
 - **Полностью открытый исходный код:** вся логика (`asi/src/` и `assets/vk_bridge.js`) лежит в этом репозитории и свободно проверяется.
-- **Воспроизводимая сборка через GitHub Actions:** в репозитории подготовлен workflow [`ci/build-release.yml`](ci/build-release.yml) (достаточно перенести в `.github/workflows/build-release.yml`), который собирает `vk_radio.asi` на серверах GitHub (`windows-latest`), публикует `SHA256SUMS.txt` и криптографическую аттестацию происхождения **GitHub Artifact Attestations** (Sigstore).
+- **Прозрачная сборка в GitHub Actions:** официальные бинарники `vk_radio.asi` собираются публичным workflow [`.github/workflows/build-release.yml`](.github/workflows/build-release.yml) на серверах GitHub (`windows-latest`), с прогоном unit-тестов, публикацией `SHA256SUMS.txt` и криптографической аттестацией происхождения **GitHub Artifact Attestations** (Sigstore).
 - Проверить подлинность скачанного файла можно одной командой через GitHub CLI:
   ```bash
   gh attestation verify vk_radio.asi --owner Yuskay0

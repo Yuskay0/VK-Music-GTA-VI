@@ -1,5 +1,6 @@
 # VK Radio for GTA VI (1.0.2.1 · VODKA / Larp / VISE)
 
+[![Build & Release](https://github.com/Yuskay0/VK-Radio-GTA-VI/actions/workflows/build-release.yml/badge.svg)](https://github.com/Yuskay0/VK-Radio-GTA-VI/actions/workflows/build-release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-x86__64--pc--windows--msvc-orange.svg)](asi/Cargo.toml)
 [![No EXE](https://img.shields.io/badge/Format-Single%20ASI%20(~1%20MB)-brightgreen.svg)](#architecture--security)
@@ -28,7 +29,7 @@ Written in **100% open-source Rust** as a **single standalone `vk_radio.asi`** (
 ## Architecture & Security
 
 - **No standalone `.exe`:** `vk_radio.asi` runs an isolated Win32 STA UI thread hosting Microsoft Edge WebView2 (`WebView2LoaderStatic.lib` is statically linked). Because `msedgewebview2.exe` runs out-of-process, WASAPI Process Loopback captures only VK Music audio without game sounds.
-- **Reproducible CI builds:** [`ci/build-release.yml`](ci/build-release.yml) provides a ready-to-enable GitHub Actions workflow (`.github/workflows/build-release.yml`) for native `windows-latest` MSVC builds with SHA-256 checksums and **GitHub Artifact Attestations** (Sigstore):
+- **Reproducible CI builds:** Release binaries are built directly from this repository on GitHub's `windows-latest` runners via [`.github/workflows/build-release.yml`](.github/workflows/build-release.yml) with unit tests, SHA-256 checksums, and **GitHub Artifact Attestations** (Sigstore):
   ```bash
   gh attestation verify vk_radio.asi --owner Yuskay0
   ```

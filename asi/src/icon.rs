@@ -551,11 +551,11 @@ mod tests {
         let path = dir.join("icon_rgba.bin");
         let built_in = load_pixels(&path).expect("missing override uses embedded PNG on a fresh thread");
         assert_eq!(built_in.len(), PIXELS);
-        // SHA-256 of assets/icon.png's original RGBA pixels, identical to the legacy make_icon.py output.
+        // SHA-256 of assets/icon.png's decoded 256x256 RGBA pixels (VK Music wheel icon).
         use sha2::{Digest, Sha256};
         assert_eq!(format!("{:x}", Sha256::digest(&built_in)),
-            "b019615b7fd3b1c23531c7cfd9be1d501642f887399d83e9c39d7dc759f34e97",
-            "embedded decoder must preserve the working legacy icon byte for byte");
+            "64016d845c19708a5d251c5c1a344746a4117cf7344352ffa1723b71339356eb",
+            "embedded decoder must preserve the VK Music icon byte for byte");
         assert!(built_in.iter().skip(3).step_by(4).any(|&a| a < 255), "icon transparency is preserved");
         let custom = vec![37; PIXELS];
         std::fs::write(&path, &custom).unwrap();
