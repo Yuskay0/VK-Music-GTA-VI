@@ -9,7 +9,11 @@
 
 Добавляет радиостанцию **VK Music** прямо в колесо радио GTA VI: живой 3D-звук через микшер самой игры (динамики авто, затухание при выходе, наушники пешком), живые обложки треков, выравнивание громкости по ITU-R BS.1770-4, передачу BPM для анимаций персонажа и встроенную блокировку рекламы VK Музыки.
 
-Написано полностью на **открытом Rust** в виде **одного файла `vk_radio.asi`** (~1.5 МБ) без отдельного `.exe` и без сторонних DLL.
+Написано полностью на **открытом Rust** в виде **одного файла `vk_radio.asi`** (~1 МБ) без отдельного `.exe` и без сторонних DLL.
+
+**[Скачать установщик (.cmd)](https://github.com/Yuskay0/VK-Radio-GTA-VI/releases/latest/download/Install-VK-Radio.cmd)** · **[Скачать ZIP](https://github.com/Yuskay0/VK-Radio-GTA-VI/releases/latest/download/VK-Radio-win-x64.zip)** · [Все релизы](https://github.com/Yuskay0/VK-Radio-GTA-VI/releases)
+
+![VK Music на колесе радио GTA VI с живой обложкой и названием трека](docs/screenshot.png)
 
 ---
 
@@ -23,9 +27,16 @@
 
 ---
 
-## Установка (2 файла)
+## Установка и обновление
 
-1. Скачайте свежий `VK-Radio-win-x64.zip` из раздела **[Releases](https://github.com/Yuskay0/VK-Radio-GTA-VI/releases)** (или из вкладки Actions).
+### Способ 1: Текстовый установщик (проще всего, без `.exe`)
+1. Закройте GTA VI и скачайте **[Install-VK-Radio.cmd](https://github.com/Yuskay0/VK-Radio-GTA-VI/releases/latest/download/Install-VK-Radio.cmd)** (обычный текстовый скрипт, можно открыть в Блокноте).
+2. Запустите его и нажмите **Enter** (`[1] Установить или обновить VK Radio`).
+   - Скрипт сам найдёт `%LOCALAPPDATA%\VODKA\mods\` (или другую папку модов), проверит SHA-256 архива, обновит `vk_radio.asi`, **сохранит ваш `vk_radio.toml`** и удалит старый `VKPlayer.exe`.
+   - В этом же меню есть пункты `[2] Удалить` и `[3] Сбросить вход в VK` (для смены аккаунта).
+
+### Способ 2: Вручную (всего 2 файла)
+1. Скачайте свежий `VK-Radio-win-x64.zip` из раздела **[Releases](https://github.com/Yuskay0/VK-Radio-GTA-VI/releases)**.
 2. Скопируйте **2 файла** в папку модов `%LOCALAPPDATA%\VODKA\mods\` (если раньше стояла старая версия с `VKPlayer.exe` или папкой `VKPlayer` — удалите их, сохранённая сессия VK подхватится автоматически):
    - `vk_radio.asi`
    - `vk_radio.toml`
@@ -33,7 +44,9 @@
    - При первом запуске откроется окно **VK Radio · Вход и настройка** — войдите в свой аккаунт VK (логин/пароль или QR-код) и закройте окно (оно свернётся в трей).
    - Выберите станцию **VK Music** на колесе радио!
 
-> **Требования:** Windows 10 (сборка 20348+) или Windows 11, установленный Microsoft Edge WebView2 Runtime (предустановлен в Windows 10/11).
+> **Свой логотип станции:** положите квадратный файл `logo.png` (256×256) рядом с `vk_radio.asi` и перезапустите игру.
+> **Сменить аккаунт VK / сбросить вход:** закройте игру и удалите (или переименуйте) папку `%LOCALAPPDATA%\VKRadio\Profile\`, либо выберите пункт `[3]` в `Install-VK-Radio.cmd`.
+> **Требования:** Windows 10 (сборка 20348+) или Windows 11, Microsoft Edge WebView2 Runtime (предустановлен в Windows 10/11).
 
 ---
 

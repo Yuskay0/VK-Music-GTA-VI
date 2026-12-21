@@ -373,8 +373,21 @@ pub unsafe fn keep(image: usize) {
     }
 }
 
-/// A valid legacy/custom RGBA file wins; missing or broken overrides use the embedded PNG.
+/// Custom `logo.png` (decoded via WIC) or legacy `icon_rgba.bin` wins; missing or broken overrides use the embedded PNG.
 fn load_pixels(path: &std::path::Path) -> Result<Vec<u8>, String> {
+    let logo_path = path.with_file_name("logo.png");
+    match std::fs::read(&logo_path) {
+        Ok(bytes) => match crate::art::decode_icon(&bytes) {
+            Ok(Some(px)) => {
+                log(&format!("icon: loaded custom {}", logo_path.display()));
+                return Ok(px);
+            }
+            Ok(None) => log(&format!("icon: {} is not a usable image; falling back", logo_path.display())),
+            Err(e) => log(&format!("icon: {}: {e}; falling back", logo_path.display())),
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => log(&format!("icon: {}: {e}; falling back", logo_path.display())),
+    }
     match std::fs::read(path) {
         Ok(data) if data.len() == PIXELS => return Ok(data),
         Ok(data) => log(&format!("icon: {} has {} bytes, want {PIXELS}; using built-in icon", path.display(), data.len())),
@@ -398,9 +411,10 @@ pub unsafe extern "system" fn vi_icon_install(_: *const u64) -> u32 {
         log("icon: already installed"); return 0;
     }
     let path = crate::our_dir().join("icon_rgba.bin");
+    let logo_path = crate::our_dir().join("logo.png");
     let data = match load_pixels(&path) { Ok(data) => data, Err(e) => { log(&format!("icon: {e}")); return 3; } };
     use sha2::{Digest, Sha256};
-    log(&format!("icon: {} pixels SHA-256 {:x}", if path.is_file() { "override/fallback" } else { "built-in" }, Sha256::digest(&data)));
+    log(&format!("icon: {} pixels SHA-256 {:x}", if logo_path.is_file() || path.is_file() { "override/fallback" } else { "built-in" }, Sha256::digest(&data)));
     // the title's thread-local block, as larp makes it before calling title code from its own threads
     tls_ready(image);
     // our row must be answered before anything is made, so a failed try leaves nothing behind (lib.rs retries 8)
