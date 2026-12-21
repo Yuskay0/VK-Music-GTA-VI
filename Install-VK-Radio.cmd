@@ -19,7 +19,7 @@ if not "%VKR_EXIT%"=="0" (
 exit /b %VKR_EXIT%
 #__VKR_PS_START__
 
-# VK Radio для GTA VI — текстовый установщик/обновлятор (без .exe).
+# VK Radio для GTA VI — установщик и обновлятор.
 # Можно открыть в Блокноте и полностью проверить каждую строку.
 # Репозиторий: https://github.com/Yuskay0/VK-Radio-GTA-VI
 
@@ -228,7 +228,7 @@ function Do-ResetLogin {
 # ---- Главный экран ----
 Clear-Host
 Write-Host '============================================================' -ForegroundColor Cyan
-Write-Host '       VK Radio для GTA VI — Установщик (без .exe)' -ForegroundColor White
+Write-Host '       VK Radio для GTA VI — Установщик' -ForegroundColor White
 Write-Host "       https://github.com/$REPO" -ForegroundColor DarkGray
 Write-Host '============================================================' -ForegroundColor Cyan
 Write-Host ''

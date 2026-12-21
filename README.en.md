@@ -19,7 +19,7 @@ Written in **100% open-source Rust** as a **single standalone `vk_radio.asi`** (
 
 ## Installation & Updating
 
-- **Easy (text `.cmd` installer, no `.exe`):** Close GTA VI, download **[Install-VK-Radio.cmd](https://github.com/Yuskay0/VK-Radio-GTA-VI/releases/latest/download/Install-VK-Radio.cmd)** and run it (verifies SHA-256, keeps your existing `vk_radio.toml`, removes legacy `VKPlayer.exe`, and includes a `[3] Reset VK login` option).
+- **Easy (`.cmd` installer):** Close GTA VI, download **[Install-VK-Radio.cmd](https://github.com/Yuskay0/VK-Radio-GTA-VI/releases/latest/download/Install-VK-Radio.cmd)** and run it (verifies SHA-256, keeps your existing `vk_radio.toml`, removes legacy `VKPlayer.exe`, and includes a `[3] Reset VK login` option).
 - **Manual (2 files):** Download `VK-Radio-win-x64.zip` from **[Releases](https://github.com/Yuskay0/VK-Radio-GTA-VI/releases)** and copy `vk_radio.asi` + `vk_radio.toml` into `%LOCALAPPDATA%\VODKA\mods\`. Delete any old `VKPlayer.exe` or `VKPlayer/` folder.
 - **Custom station logo:** Place any square `logo.png` next to `vk_radio.asi` and restart the game.
 - **Switch VK account / reset sign-in:** Close GTA VI and delete or rename `%LOCALAPPDATA%\VKRadio\Profile\`.

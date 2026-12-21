@@ -29,7 +29,7 @@
 
 ## Установка и обновление
 
-### Способ 1: Текстовый установщик (проще всего, без `.exe`)
+### Способ 1: Автоматический установщик (`Install-VK-Radio.cmd`)
 1. Закройте GTA VI и скачайте **[Install-VK-Radio.cmd](https://github.com/Yuskay0/VK-Radio-GTA-VI/releases/latest/download/Install-VK-Radio.cmd)** (обычный текстовый скрипт, можно открыть в Блокноте).
 2. Запустите его и нажмите **Enter** (`[1] Установить или обновить VK Radio`).
    - Скрипт сам найдёт `%LOCALAPPDATA%\VODKA\mods\` (или другую папку модов), проверит SHA-256 архива, обновит `vk_radio.asi`, **сохранит ваш `vk_radio.toml`** и удалит старый `VKPlayer.exe`.
