@@ -3,12 +3,15 @@
 [![Build & Release](https://github.com/Yuskay0/VK-Music-GTA-VI/actions/workflows/build-release.yml/badge.svg)](https://github.com/Yuskay0/VK-Music-GTA-VI/actions/workflows/build-release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-x86__64--pc--windows--msvc-orange.svg)](asi/Cargo.toml)
+[![LibertyCity.ru](https://img.shields.io/badge/LibertyCity.ru-GTA%20VI%20Mods-2ea44f.svg)](https://libertycity.ru/files/gta-6/250903-vk-music-radiostancija-vk-muzyki-na.html)
 
 [Русская версия](README.md)
 
 Adds a live **VK Music** radio station to GTA VI's radio wheel, routed directly through the game's 3D audio mixer (car speakers, distance attenuation, on-foot headphones), with live track cover art, ITU-R BS.1770-4 loudness normalization, real-time BPM beat tracking, and built-in VK Music ad blocking.
 
 **[Download Installer (Install-VK-Music.cmd)](https://github.com/Yuskay0/VK-Music-GTA-VI/releases/latest/download/Install-VK-Music.cmd)** · **[Download ZIP](https://github.com/Yuskay0/VK-Music-GTA-VI/releases/latest/download/VK-Radio-win-x64.zip)** · [All Releases](https://github.com/Yuskay0/VK-Music-GTA-VI/releases)
+
+> Also featured on **[LibertyCity.ru](https://libertycity.ru/files/gta-6/250903-vk-music-radiostancija-vk-muzyki-na.html)**. Source code and the latest releases are always available here on GitHub.
 
 ![VK Music on GTA VI's radio wheel with live cover art and track info](docs/screenshot.png)
 

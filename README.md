@@ -3,12 +3,15 @@
 [![Build & Release](https://github.com/Yuskay0/VK-Music-GTA-VI/actions/workflows/build-release.yml/badge.svg)](https://github.com/Yuskay0/VK-Music-GTA-VI/actions/workflows/build-release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-x86__64--pc--windows--msvc-orange.svg)](asi/Cargo.toml)
+[![LibertyCity.ru](https://img.shields.io/badge/LibertyCity.ru-GTA%20VI%20Mods-2ea44f.svg)](https://libertycity.ru/files/gta-6/250903-vk-music-radiostancija-vk-muzyki-na.html)
 
 [English version](README.en.md)
 
 Добавляет радиостанцию **VK Music** в колесо радио GTA VI: живой 3D-звук через микшер самой игры (динамики авто, затухание при выходе, наушники пешком), живые обложки треков, выравнивание громкости по ITU-R BS.1770-4, передачу BPM для анимаций персонажа и встроенную блокировку рекламы VK Музыки.
 
 **[Скачать установщик (Install-VK-Music.cmd)](https://github.com/Yuskay0/VK-Music-GTA-VI/releases/latest/download/Install-VK-Music.cmd)** · **[Скачать ZIP](https://github.com/Yuskay0/VK-Music-GTA-VI/releases/latest/download/VK-Radio-win-x64.zip)** · [Все релизы](https://github.com/Yuskay0/VK-Music-GTA-VI/releases)
+
+> Мод также опубликован на моддинг-площадке **[LibertyCity.ru](https://libertycity.ru/files/gta-6/250903-vk-music-radiostancija-vk-muzyki-na.html)**. Исходный код и свежие сборки всегда выходят здесь на GitHub.
 
 ![VK Music на колесе радио GTA VI с живой обложкой и названием трека](docs/screenshot.png)
 
