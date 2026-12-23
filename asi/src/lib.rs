@@ -37,6 +37,7 @@ pub mod probe;
 mod setup;
 pub mod silence;
 pub mod songs;
+pub mod updater;
 
 const GAME_TIMESTAMP: u32 = 0x6af7_83d4;
 static BUILD_OK: AtomicBool = AtomicBool::new(false);
@@ -357,6 +358,7 @@ fn start_up() -> u32 {
             env!("CARGO_PKG_VERSION"),
             our_dir().display()
         ));
+        updater::cleanup_old_binaries();
         let name: Vec<u16> = format!("Local\\vk_radio_{}", std::process::id())
             .encode_utf16()
             .chain(Some(0))

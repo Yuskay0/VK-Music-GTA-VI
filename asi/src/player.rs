@@ -5,6 +5,7 @@
 //! - Statically linked Microsoft Edge WebView2 (`webview2-com` / `WebView2LoaderStatic.lib`).
 use crate::adblock;
 use crate::log;
+use crate::updater::UpdateInfo;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -47,6 +48,7 @@ use windows_sys::Win32::UI::Controls::{
     InitCommonControlsEx, ICC_BAR_CLASSES, INITCOMMONCONTROLSEX, TBM_SETPOS, TBM_SETRANGE,
     TBM_SETTICFREQ,
 };
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
 
 const TBM_GETPOS: u32 = 0x0400; // WM_USER + 0
 use windows_sys::Win32::UI::Shell::{
@@ -78,6 +80,7 @@ const BROWSER_ARGS: &str = "--autoplay-policy=no-user-gesture-required \
     --disable-backgrounding-occluded-windows";
 
 const TOOLBAR_H: i32 = 42;
+const BANNER_H: i32 = 34;
 const VOL_MIN_DB: f32 = -20.0;
 const VOL_MAX_DB: f32 = 18.0;
 const SLIDER_STEPS: i32 = 76; // 0.5 dB per step: -20.0 .. +18.0 dB
@@ -94,6 +97,10 @@ const ID_BTN_MUSIC: usize = 1005;
 const ID_BTN_EXT: usize = 1006;
 const ID_BTN_RESET_MIXER: usize = 1007;
 const ID_CHK_SHOW_START: usize = 1008;
+const ID_UPD_LABEL: usize = 1009;
+const ID_BTN_UPD_INSTALL: usize = 1010;
+const ID_BTN_UPD_GITHUB: usize = 1011;
+const ID_BTN_UPD_CLOSE: usize = 1012;
 
 const IDM_OPEN: usize = 2001;
 const IDM_MIX: usize = 2002;
@@ -104,6 +111,7 @@ const IDM_EXTENSIONS: usize = 2006;
 const IDM_RELOAD: usize = 2007;
 const IDM_RESET_MIXER: usize = 2008;
 const IDM_SHOW_START: usize = 2009;
+const IDM_UPDATE: usize = 2010;
 
 const TRAY_UID: u32 = 1;
 
@@ -112,6 +120,7 @@ pub struct PlayerConfig {
     pub initial_volume_db: f32,
     pub album_art: bool,
     pub auto_mix: bool,
+    pub check_updates: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -121,6 +130,12 @@ pub enum PlayerCmd {
     Prev,
     SyncVolumeDb(f32),
     ToggleWindow,
+    UpdateAvailable(UpdateInfo),
+    UpdateStatus {
+        text: String,
+        done: bool,
+        busy: bool,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -419,8 +434,13 @@ struct UiState {
     hwnd_btn_ext: HWND,
     hwnd_btn_reset: HWND,
     hwnd_lbl_vol: HWND,
+    hwnd_upd_lbl: HWND,
+    hwnd_btn_upd_install: HWND,
+    hwnd_btn_upd_github: HWND,
+    hwnd_btn_upd_close: HWND,
     font: HFONT,
     bg_brush: HBRUSH,
+    banner_brush: HBRUSH,
     icon_big: HICON,
     icon_small: HICON,
     tray_added: bool,
@@ -430,6 +450,7 @@ struct UiState {
     extensions: PathBuf,
     events: mpsc::Sender<PlayerEvent>,
     cmds: Arc<Mutex<VecDeque<PlayerCmd>>>,
+    hwnd_slot: Arc<AtomicIsize>,
 
     env: Option<ICoreWebView2Environment>,
     controller: Option<ICoreWebView2Controller>,
@@ -445,6 +466,11 @@ struct UiState {
     mode: &'static str,
     syncing_slider: bool,
     exiting: bool,
+
+    update_info: Option<UpdateInfo>,
+    banner_visible: bool,
+    update_busy: bool,
+    update_done: bool,
 }
 
 impl UiState {
@@ -492,11 +518,16 @@ impl UiState {
         unsafe {
             let mut rc: RECT = std::mem::zeroed();
             GetClientRect(self.hwnd, &mut rc);
+            let top = if self.banner_visible {
+                TOOLBAR_H + BANNER_H
+            } else {
+                TOOLBAR_H
+            };
             let bounds = WinRect {
                 left: 0,
-                top: TOOLBAR_H,
+                top,
                 right: rc.right.max(1),
-                bottom: rc.bottom.max(TOOLBAR_H + 1),
+                bottom: rc.bottom.max(top + 1),
             };
             let _ = ctrl.SetBounds(bounds);
             // Keep WebView2 controller awake even while the parent HWND is hidden via SW_HIDE so
@@ -530,6 +561,32 @@ impl UiState {
                 rx -= bw;
                 let _ = SetWindowPos(h, std::ptr::null_mut(), rx, 7, bw, 28, SWP_NOZORDER);
                 rx -= 6;
+            }
+
+            // Optional update notification banner directly below toolbar
+            let sw = if self.banner_visible { SW_SHOW } else { SW_HIDE };
+            if self.banner_visible {
+                let by = TOOLBAR_H + 4;
+                let bh = BANNER_H - 8;
+                let close_w = 28;
+                let gh_w = 80;
+                let upd_w = 138;
+                let close_x = w - 10 - close_w;
+                let gh_x = close_x - 6 - gh_w;
+                let upd_x = gh_x - 6 - upd_w;
+                let lbl_w = (upd_x - 16).max(200);
+                let _ = SetWindowPos(self.hwnd_upd_lbl, std::ptr::null_mut(), 10, by + 2, lbl_w, bh, SWP_NOZORDER);
+                let _ = SetWindowPos(self.hwnd_btn_upd_install, std::ptr::null_mut(), upd_x, by, upd_w, bh, SWP_NOZORDER);
+                let _ = SetWindowPos(self.hwnd_btn_upd_github, std::ptr::null_mut(), gh_x, by, gh_w, bh, SWP_NOZORDER);
+                let _ = SetWindowPos(self.hwnd_btn_upd_close, std::ptr::null_mut(), close_x, by, close_w, bh, SWP_NOZORDER);
+            }
+            for h in [
+                self.hwnd_upd_lbl,
+                self.hwnd_btn_upd_install,
+                self.hwnd_btn_upd_github,
+                self.hwnd_btn_upd_close,
+            ] {
+                ShowWindow(h, sw);
             }
         }
         self.sync_webview_bounds_and_visibility();
@@ -579,6 +636,122 @@ impl UiState {
             );
         }
         log(&format!("player: show_on_start -> {enabled}"));
+    }
+
+    fn on_update_available(&mut self, info: UpdateInfo) {
+        let can_self_update = info.asi_url.is_some();
+        let text = format!(
+            "  Доступно обновление VK Music {} (у вас v{})",
+            info.version,
+            env!("CARGO_PKG_VERSION")
+        );
+        let balloon = format!(
+            "Вышла версия {}. Откройте окно VK Music, чтобы обновиться в 1 клик или перейти на GitHub.",
+            info.version
+        );
+        self.update_info = Some(info);
+        self.banner_visible = true;
+        self.update_busy = false;
+        self.update_done = false;
+        unsafe {
+            let w = wide(&text);
+            SetWindowTextW(self.hwnd_upd_lbl, w.as_ptr());
+            EnableWindow(self.hwnd_btn_upd_install, if can_self_update { 1 } else { 0 });
+        }
+        self.layout_toolbar();
+        self.show_tray_balloon("VK Music · Доступно обновление", &balloon);
+    }
+
+    fn start_self_update(&mut self) {
+        if self.update_busy || self.update_done {
+            return;
+        }
+        let Some(info) = self.update_info.clone() else {
+            return;
+        };
+        self.update_busy = true;
+        unsafe {
+            let w = wide(&format!(
+                "  Скачиваю VK Music {} и проверяю SHA-256...",
+                info.version
+            ));
+            SetWindowTextW(self.hwnd_upd_lbl, w.as_ptr());
+            EnableWindow(self.hwnd_btn_upd_install, 0);
+        }
+        let cmds = self.cmds.clone();
+        let hwnd_slot = self.hwnd_slot.clone();
+        let _ = std::thread::Builder::new()
+            .name("vk_radio updater".into())
+            .spawn(move || {
+                let cmd = match crate::updater::download_and_stage_update(&info) {
+                    Ok(ver) => PlayerCmd::UpdateStatus {
+                        text: format!("  Обновлено до {ver}! Перезапустите GTA VI, чтобы применить."),
+                        done: true,
+                        busy: false,
+                    },
+                    Err(e) => {
+                        log(&format!("updater: self-update failed: {e}"));
+                        PlayerCmd::UpdateStatus {
+                            text: format!("  Ошибка обновления ({e}) — нажмите «GitHub» для ручной загрузки."),
+                            done: false,
+                            busy: false,
+                        }
+                    }
+                };
+                if let Ok(mut q) = cmds.lock() {
+                    q.push_back(cmd);
+                }
+                let h = hwnd_slot.load(Ordering::Acquire);
+                if h != 0 {
+                    unsafe {
+                        PostMessageW(h as HWND, WM_APP_CMD, 0, 0);
+                    }
+                }
+            });
+    }
+
+    fn on_update_status(&mut self, text: String, done: bool, busy: bool) {
+        self.update_busy = busy;
+        self.update_done = done;
+        self.banner_visible = true;
+        unsafe {
+            let w = wide(&text);
+            SetWindowTextW(self.hwnd_upd_lbl, w.as_ptr());
+            let can_retry = !busy
+                && !done
+                && self
+                    .update_info
+                    .as_ref()
+                    .and_then(|u| u.asi_url.as_ref())
+                    .is_some();
+            EnableWindow(self.hwnd_btn_upd_install, if can_retry { 1 } else { 0 });
+        }
+        self.layout_toolbar();
+        if done {
+            let title = wide("VK Music · Обновление установлено");
+            let msg = wide(
+                "Новая версия vk_radio.asi скачана, проверена по SHA-256 и установлена.\n\n\
+                 Ваши настройки (vk_radio.toml) и вход в VK сохранены.\n\
+                 Перезапустите GTA VI, чтобы новая версия вступила в силу.",
+            );
+            unsafe {
+                MessageBoxW(self.hwnd, msg.as_ptr(), title.as_ptr(), MB_OK | MB_ICONINFORMATION);
+            }
+        }
+    }
+
+    fn open_update_github(&self) {
+        let url = self
+            .update_info
+            .as_ref()
+            .map(|u| u.html_url.as_str())
+            .unwrap_or(crate::updater::RELEASES_PAGE);
+        open_in_shell(url);
+    }
+
+    fn dismiss_banner(&mut self) {
+        self.banner_visible = false;
+        self.layout_toolbar();
     }
 
     fn open_extensions_folder(&self) {
@@ -632,6 +805,13 @@ impl UiState {
             };
             add(IDM_OPEN, "Открыть VK Музыку", MF_STRING);
             SetMenuDefaultItem(menu, IDM_OPEN as u32, 0);
+            if let Some(info) = self.update_info.as_ref() {
+                add(
+                    IDM_UPDATE,
+                    &format!("Доступно обновление {} (GitHub)", info.version),
+                    MF_STRING,
+                );
+            }
             AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
             add(IDM_MIX, "Запустить VK Микс («Моя волна»)", MF_STRING);
             add(IDM_NEXT, "Следующий трек", MF_STRING);
@@ -706,6 +886,12 @@ impl UiState {
                 }
                 PlayerCmd::ToggleWindow => {
                     self.toggle_window();
+                }
+                PlayerCmd::UpdateAvailable(info) => {
+                    self.on_update_available(info);
+                }
+                PlayerCmd::UpdateStatus { text, done, busy } => {
+                    self.on_update_status(text, done, busy);
                 }
             }
         }
@@ -816,6 +1002,10 @@ impl UiState {
             if !self.bg_brush.is_null() {
                 DeleteObject(self.bg_brush as _);
                 self.bg_brush = std::ptr::null_mut();
+            }
+            if !self.banner_brush.is_null() {
+                DeleteObject(self.banner_brush as _);
+                self.banner_brush = std::ptr::null_mut();
             }
             if !self.icon_big.is_null() {
                 DestroyIcon(self.icon_big);
@@ -1196,6 +1386,7 @@ fn run_sta_thread(
     let icon_big = load_icon_from_ico(VK_ICO_BYTES, 32);
     let icon_small = load_icon_from_ico(VK_ICO_BYTES, 16);
     let bg_brush = unsafe { CreateSolidBrush(0x001E_1C1A) }; // BGR dark slate #1A1C1E
+    let banner_brush = unsafe { CreateSolidBrush(0x0052_3014) }; // BGR VK blue-slate #143052
 
     let class_name = wide("VKRadioEmbeddedHostWnd");
     let wc = WNDCLASSW {
@@ -1304,6 +1495,48 @@ fn run_sta_thread(
     let hwnd_btn_ext = make_ctrl("BUTTON", "Расширения", WS_TABSTOP | BS_PUSHBUTTON as u32, ID_BTN_EXT);
     let hwnd_btn_reset = make_ctrl("BUTTON", "Звук 100%", WS_TABSTOP | BS_PUSHBUTTON as u32, ID_BTN_RESET_MIXER);
 
+    let make_hidden_ctrl = |cls: &str, text: &str, style: u32, id: usize| -> HWND {
+        let c = wide(cls);
+        let t = wide(text);
+        unsafe {
+            let h = CreateWindowExW(
+                0,
+                c.as_ptr(),
+                t.as_ptr(),
+                WS_CHILD | style,
+                0,
+                0,
+                10,
+                10,
+                hwnd,
+                id as _,
+                hinst,
+                std::ptr::null(),
+            );
+            SendMessageW(h, WM_SETFONT, font as WPARAM, 1);
+            h
+        }
+    };
+    let hwnd_upd_lbl = make_hidden_ctrl("STATIC", "", 0, ID_UPD_LABEL);
+    let hwnd_btn_upd_install = make_hidden_ctrl(
+        "BUTTON",
+        "Обновить сейчас",
+        WS_TABSTOP | BS_PUSHBUTTON as u32,
+        ID_BTN_UPD_INSTALL,
+    );
+    let hwnd_btn_upd_github = make_hidden_ctrl(
+        "BUTTON",
+        "GitHub",
+        WS_TABSTOP | BS_PUSHBUTTON as u32,
+        ID_BTN_UPD_GITHUB,
+    );
+    let hwnd_btn_upd_close = make_hidden_ctrl(
+        "BUTTON",
+        "×",
+        WS_TABSTOP | BS_PUSHBUTTON as u32,
+        ID_BTN_UPD_CLOSE,
+    );
+
     unsafe {
         SendMessageW(hwnd_slider, TBM_SETRANGE, 1, ((SLIDER_STEPS as u32) << 16) as LPARAM);
         SendMessageW(hwnd_slider, TBM_SETTICFREQ, 8, 0);
@@ -1351,8 +1584,13 @@ fn run_sta_thread(
         hwnd_btn_ext,
         hwnd_btn_reset,
         hwnd_lbl_vol,
+        hwnd_upd_lbl,
+        hwnd_btn_upd_install,
+        hwnd_btn_upd_github,
+        hwnd_btn_upd_close,
         font,
         bg_brush,
+        banner_brush,
         icon_big,
         icon_small,
         tray_added,
@@ -1360,7 +1598,8 @@ fn run_sta_thread(
         profile,
         extensions,
         events,
-        cmds,
+        cmds: cmds.clone(),
+        hwnd_slot: hwnd_slot.clone(),
         env: None,
         controller: None,
         webview: None,
@@ -1374,6 +1613,10 @@ fn run_sta_thread(
         mode: "off",
         syncing_slider: false,
         exiting: false,
+        update_info: None,
+        banner_visible: false,
+        update_busy: false,
+        update_done: false,
     }));
 
     // Store raw Rc pointer in GWLP_USERDATA (reclaimed after the message loop exits)
@@ -1398,6 +1641,46 @@ fn run_sta_thread(
     let _ = ready_tx.send(Ok(()));
 
     init_webview2(state_rc.clone());
+
+    if cfg.check_updates {
+        let cmds_upd = cmds;
+        let hwnd_upd = hwnd_slot.clone();
+        let _ = std::thread::Builder::new()
+            .name("vk_radio update-check".into())
+            .spawn(move || {
+                std::thread::sleep(Duration::from_secs(3));
+                if hwnd_upd.load(Ordering::Acquire) == 0 {
+                    return;
+                }
+                match crate::updater::check_latest() {
+                    Ok(Some(info)) => {
+                        log(&format!(
+                            "updater: newer release {} available (current v{})",
+                            info.version,
+                            env!("CARGO_PKG_VERSION")
+                        ));
+                        if let Ok(mut q) = cmds_upd.lock() {
+                            q.push_back(PlayerCmd::UpdateAvailable(info));
+                        }
+                        let h = hwnd_upd.load(Ordering::Acquire);
+                        if h != 0 {
+                            unsafe {
+                                PostMessageW(h as HWND, WM_APP_CMD, 0, 0);
+                            }
+                        }
+                    }
+                    Ok(None) => {
+                        log(&format!(
+                            "updater: v{} is up to date",
+                            env!("CARGO_PKG_VERSION")
+                        ));
+                    }
+                    Err(e) => {
+                        log(&format!("updater: check skipped ({e})"));
+                    }
+                }
+            });
+    }
 
     unsafe {
         let mut msg: MSG = std::mem::zeroed();
@@ -1441,9 +1724,19 @@ unsafe extern "system" fn wnd_proc(
         }
         WM_CTLCOLORSTATIC | WM_CTLCOLORBTN => {
             let hdc = wparam as HDC;
-            SetTextColor(hdc, 0x00F0_F0F0);
-            SetBkColor(hdc, 0x001E_1C1A);
-            with_state(hwnd, |st| st.bg_brush as LRESULT).unwrap_or(0)
+            let ctrl = lparam as HWND;
+            with_state(hwnd, |st| {
+                if ctrl == st.hwnd_upd_lbl {
+                    SetTextColor(hdc, 0x00FF_FFFF);
+                    SetBkColor(hdc, 0x0052_3014);
+                    st.banner_brush as LRESULT
+                } else {
+                    SetTextColor(hdc, 0x00F0_F0F0);
+                    SetBkColor(hdc, 0x001E_1C1A);
+                    st.bg_brush as LRESULT
+                }
+            })
+            .unwrap_or(0)
         }
         WM_HSCROLL => {
             with_state(hwnd, |st| {
@@ -1490,6 +1783,15 @@ unsafe extern "system" fn wnd_proc(
                     if st.bridge_loaded {
                         st.post_js("volume_max");
                     }
+                }
+                ID_BTN_UPD_INSTALL => {
+                    st.start_self_update();
+                }
+                ID_BTN_UPD_GITHUB | IDM_UPDATE => {
+                    st.open_update_github();
+                }
+                ID_BTN_UPD_CLOSE => {
+                    st.dismiss_banner();
                 }
                 IDM_OPEN => {
                     st.show_window();

@@ -184,8 +184,8 @@ function Do-Install([string]$hint, [bool]$useLocal) {
 
         Write-Host ''
         Write-Ok "Готово! Установлена актуальная версия: $($pkg.Version)"
-        Write-Host '  Запускайте GTA VI. При первом запуске откроется окно входа в VK (один раз),' -ForegroundColor White
-        Write-Host '  далее плеер живёт в системном трее возле часов.' -ForegroundColor White
+        Write-Host '  Запускайте GTA VI. Окно VK Музыки откроется автоматически при старте' -ForegroundColor White
+        Write-Host '  (можно свернуть в трей галочкой «Окно при старте»; обновления проверяются в окне).' -ForegroundColor White
     } finally {
         if ($pkg.Temp -and (Test-Path -LiteralPath $pkg.Temp)) {
             Remove-Item -LiteralPath $pkg.Temp -Recurse -Force -ErrorAction SilentlyContinue

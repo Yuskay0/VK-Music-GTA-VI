@@ -347,6 +347,7 @@ fn run(toml: String, custom_icon_ready: bool) {
     let auto_mix = toml_bool(&toml, "auto_mix").unwrap_or(true);
     let continuous = toml_bool(&toml, "continuous_playback").unwrap_or(false);
     let world_radios = toml_bool(&toml, "world_radios").unwrap_or(false);
+    let check_updates = toml_bool(&toml, "check_updates").unwrap_or(true);
 
     WORLD_RADIOS.store(world_radios, Ordering::Relaxed);
     crate::inject::set_volume_db(volume_db);
@@ -372,6 +373,7 @@ fn run(toml: String, custom_icon_ready: bool) {
         initial_volume_db: volume_db,
         album_art,
         auto_mix,
+        check_updates,
     };
 
     let player = match PlayerHandle::spawn(player_cfg, ev_tx) {

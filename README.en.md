@@ -29,6 +29,7 @@ Adds a live **VK Music** radio station to GTA VI's radio wheel, routed directly 
 ## Architecture & Verification
 
 - **Single-plugin embedded player:** `vk_radio.asi` (~1 MiB, Rust) runs a dedicated Win32 tray UI thread hosting Microsoft Edge WebView2 (`WebView2LoaderStatic.lib` is statically linked). Audio is captured solely from WebView2's process tree via WASAPI Process Loopback and mixed into GTA VI's wave player.
+- **Built-in update banner & self-updater:** Checks GitHub Releases in the background on startup (`check_updates = true`) and shows an in-window banner with one-click SHA-256-verified self-update (`MoveFileExW` staged for next game launch) plus a direct GitHub Release link.
 - **Reproducible CI builds:** Release binaries are built on GitHub's `windows-latest` runners via [`.github/workflows/build-release.yml`](.github/workflows/build-release.yml) with unit tests, SHA-256 checksums, and **GitHub Artifact Attestations** (Sigstore):
   ```bash
   gh attestation verify vk_radio.asi --owner Yuskay0
