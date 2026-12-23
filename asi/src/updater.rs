@@ -75,7 +75,8 @@ fn is_trusted_github_url(url: &str) -> bool {
     if !url.starts_with("https://") || url.len() > 2048 {
         return false;
     }
-    let Some(host) = crate::adblock::extract_host(&url.to_ascii_lowercase()) else {
+    let lower = url.to_ascii_lowercase();
+    let Some(host) = crate::adblock::extract_host(&lower) else {
         return false;
     };
     matches!(
