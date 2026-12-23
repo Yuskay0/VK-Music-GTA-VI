@@ -620,12 +620,12 @@ impl UiState {
 
     fn on_update_available(&mut self, info: UpdateInfo) {
         let text = format!(
-            "  Доступна новая версия VK Music {} (у вас v{})",
+            "  Доступна новая версия мода {} (у вас v{})",
             info.version,
             env!("CARGO_PKG_VERSION")
         );
         let balloon = format!(
-            "Вышла версия {}. Нажмите «Открыть GitHub» в окне VK Music или в меню трея, чтобы скачать.",
+            "Вышла новая версия мода {}. Нажмите «Открыть GitHub» в окне или в меню трея, чтобы скачать.",
             info.version
         );
         self.update_info = Some(info);
@@ -635,7 +635,7 @@ impl UiState {
             SetWindowTextW(self.hwnd_upd_lbl, w.as_ptr());
         }
         self.layout_toolbar();
-        self.show_tray_balloon("VK Music · Доступно обновление", &balloon);
+        self.show_tray_balloon("Мод VK Music · Доступно обновление", &balloon);
     }
 
     fn open_update_github(&self) {
@@ -706,7 +706,7 @@ impl UiState {
             if let Some(info) = self.update_info.as_ref() {
                 add(
                     IDM_UPDATE,
-                    &format!("Доступно обновление {} (GitHub)", info.version),
+                    &format!("Доступно обновление мода {} (GitHub)", info.version),
                     MF_STRING,
                 );
             }
