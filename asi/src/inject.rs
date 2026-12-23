@@ -567,16 +567,6 @@ unsafe fn player_sessions(active_only: bool) -> Vec<ISimpleAudioVolume> {
     out
 }
 
-/// Reset the embedded WebView2 process tree's Windows mixer sessions to 100% unmuted.
-pub fn reset_player_mixer_100() {
-    unsafe {
-        for v in player_sessions(false) {
-            let _ = v.SetMute(false, std::ptr::null());
-            let _ = v.SetMasterVolume(1.0, std::ptr::null());
-        }
-    }
-}
-
 /// Manages lowering the embedded WebView2 browser's desktop output to -80 dB (`V_LOW`)
 /// while VK Music is routed into GTA VI's 3D wave player mixer, and restoring it cleanly.
 #[derive(Default)]

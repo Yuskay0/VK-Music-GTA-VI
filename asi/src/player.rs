@@ -94,7 +94,6 @@ const ID_CHK_ADBLOCK: usize = 1003;
 const ID_BTN_MIX: usize = 1004;
 const ID_BTN_MUSIC: usize = 1005;
 const ID_BTN_EXT: usize = 1006;
-const ID_BTN_RESET_MIXER: usize = 1007;
 const ID_CHK_SHOW_START: usize = 1008;
 const ID_UPD_LABEL: usize = 1009;
 const ID_BTN_UPD_GITHUB: usize = 1011;
@@ -107,7 +106,6 @@ const IDM_PREV: usize = 2004;
 const IDM_ADBLOCK: usize = 2005;
 const IDM_EXTENSIONS: usize = 2006;
 const IDM_RELOAD: usize = 2007;
-const IDM_RESET_MIXER: usize = 2008;
 const IDM_SHOW_START: usize = 2009;
 const IDM_UPDATE: usize = 2010;
 
@@ -151,7 +149,6 @@ pub enum PlayerEvent {
         url: String,
     },
     SliderVolumeDb(f32),
-    ResetMixer100,
     Error(String),
 }
 
@@ -425,7 +422,6 @@ struct UiState {
     hwnd_btn_mix: HWND,
     hwnd_btn_music: HWND,
     hwnd_btn_ext: HWND,
-    hwnd_btn_reset: HWND,
     hwnd_lbl_vol: HWND,
     hwnd_upd_lbl: HWND,
     hwnd_btn_upd_github: HWND,
@@ -530,7 +526,7 @@ impl UiState {
         unsafe {
             let mut rc: RECT = std::mem::zeroed();
             GetClientRect(self.hwnd, &mut rc);
-            let w = rc.right.max(930);
+            let w = rc.right.max(850);
             let y = 9;
 
             let _ = SetWindowPos(self.hwnd_lbl_vol, std::ptr::null_mut(), 10, y + 3, 72, 22, SWP_NOZORDER);
@@ -542,7 +538,6 @@ impl UiState {
             // Right-aligned action buttons
             let mut rx = w - 10;
             for (h, bw) in [
-                (self.hwnd_btn_reset, 82),
                 (self.hwnd_btn_ext, 96),
                 (self.hwnd_btn_music, 88),
                 (self.hwnd_btn_mix, 90),
@@ -742,7 +737,6 @@ impl UiState {
             );
             add(IDM_EXTENSIONS, "Папка расширений…", MF_STRING);
             add(IDM_RELOAD, "Обновить страницу", MF_STRING);
-            add(IDM_RESET_MIXER, "Сбросить громкость микшера (100%)", MF_STRING);
 
             let mut pt = POINT { x: 0, y: 0 };
             GetCursorPos(&mut pt);
@@ -1393,7 +1387,6 @@ fn run_sta_thread(
     let hwnd_btn_mix = make_ctrl("BUTTON", "Моя волна", WS_TABSTOP | BS_PUSHBUTTON as u32, ID_BTN_MIX);
     let hwnd_btn_music = make_ctrl("BUTTON", "VK Музыка", WS_TABSTOP | BS_PUSHBUTTON as u32, ID_BTN_MUSIC);
     let hwnd_btn_ext = make_ctrl("BUTTON", "Расширения", WS_TABSTOP | BS_PUSHBUTTON as u32, ID_BTN_EXT);
-    let hwnd_btn_reset = make_ctrl("BUTTON", "Звук 100%", WS_TABSTOP | BS_PUSHBUTTON as u32, ID_BTN_RESET_MIXER);
 
     let make_hidden_ctrl = |cls: &str, text: &str, style: u32, id: usize| -> HWND {
         let c = wide(cls);
@@ -1476,7 +1469,6 @@ fn run_sta_thread(
         hwnd_btn_mix,
         hwnd_btn_music,
         hwnd_btn_ext,
-        hwnd_btn_reset,
         hwnd_lbl_vol,
         hwnd_upd_lbl,
         hwnd_btn_upd_github,
@@ -1608,7 +1600,7 @@ unsafe extern "system" fn wnd_proc(
         }
         WM_GETMINMAXINFO => {
             let mmi = &mut *(lparam as *mut MINMAXINFO);
-            mmi.ptMinTrackSize.x = 930;
+            mmi.ptMinTrackSize.x = 850;
             mmi.ptMinTrackSize.y = 480;
             0
         }
@@ -1667,12 +1659,6 @@ unsafe extern "system" fn wnd_proc(
                 }
                 ID_BTN_EXT | IDM_EXTENSIONS => {
                     st.open_extensions_folder();
-                }
-                ID_BTN_RESET_MIXER | IDM_RESET_MIXER => {
-                    let _ = st.events.send(PlayerEvent::ResetMixer100);
-                    if st.bridge_loaded {
-                        st.post_js("volume_max");
-                    }
                 }
                 ID_BTN_UPD_GITHUB | IDM_UPDATE => {
                     st.open_update_github();

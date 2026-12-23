@@ -405,7 +405,6 @@ fn run(toml: String, custom_icon_ready: bool) {
     let mut toast_until: Option<Instant> = None;
 
     let mut ready = false;
-    let mut manual_unmuted = false;
     let mut next_prepare = Instant::now();
     let mut next_duck_guard = Instant::now();
     let mut sent_mode = "";
@@ -462,12 +461,6 @@ fn run(toml: String, custom_icon_ready: bool) {
                         unsafe { songs::set_song(&cur_title, &format_db_toast(volume_db)) };
                     }
                 }
-                PlayerEvent::ResetMixer100 => {
-                    manual_unmuted = true;
-                    mixer.restore_now();
-                    crate::inject::reset_player_mixer_100();
-                    log("link: reset WebView2 Windows mixer sessions to 100%");
-                }
                 PlayerEvent::Error(msg) => {
                     log(&format!("player error: {}", clean_label(&msg)));
                 }
@@ -503,14 +496,13 @@ fn run(toml: String, custom_icon_ready: bool) {
         let available = crate::inject::installed() && crate::beat::available();
 
         if want_audio && available && Instant::now() >= next_prepare {
-            manual_unmuted = false;
             ready = mixer.prepare();
             next_prepare = Instant::now() + Duration::from_millis(if ready { 850 } else { 190 });
         }
         if !want_audio || !available {
             ready = false;
             next_prepare = Instant::now();
-            if !manual_unmuted && Instant::now() >= next_duck_guard {
+            if Instant::now() >= next_duck_guard {
                 mixer.keep_ducked();
                 next_duck_guard = Instant::now() + Duration::from_millis(600);
             }
