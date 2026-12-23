@@ -11,7 +11,7 @@
 
 **[Скачать установщик (Install-VK-Music.cmd)](https://github.com/Yuskay0/VK-Music-GTA-VI/releases/latest/download/Install-VK-Music.cmd)** · **[Скачать ZIP](https://github.com/Yuskay0/VK-Music-GTA-VI/releases/latest/download/VK-Radio-win-x64.zip)** · [Все релизы](https://github.com/Yuskay0/VK-Music-GTA-VI/releases)
 
-> Мод также опубликован на моддинг-площадке **[LibertyCity.ru](https://libertycity.ru/files/gta-6/250903-vk-music-radiostancija-vk-muzyki-na.html)**. Исходный код и свежие сборки всегда выходят здесь на GitHub.
+> Мод также опубликован на моддинг-площадке **[LibertyCity.ru](https://libertycity.ru/files/gta-6/250903-vk-music-radiostancija-vk-muzyki-na.html)**. Автор на LibertyCity: **[Yuskay0](https://libertycity.ru/user/Yuskay0/)**. Исходный код и свежие сборки всегда выходят здесь на GitHub.
 
 ![VK Music на колесе радио GTA VI с живой обложкой и названием трека](docs/screenshot.png)
 
