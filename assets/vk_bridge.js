@@ -755,6 +755,29 @@
     ]);
   }
 
+  function scheduleAutoMixRetries(attempt) {
+    clearTimeout(state.autoMixTimer);
+    if (!state.autoMix || state.mode !== 'live' || attempt >= 6) return;
+    const delay = attempt === 0 ? 900 : 1200;
+    state.autoMixTimer = setTimeout(() => {
+      if (state.mode !== 'live' || isAuthPage()) return;
+      if (isActuallyPlaying()) {
+        state.autoMixAttemptedForTurn = true;
+        syncTrackAndState();
+        return;
+      }
+      triggerStartMix();
+      setTimeout(() => {
+        syncTrackAndState();
+        if (state.mode === 'live' && !isActuallyPlaying() && !isAuthPage()) {
+          scheduleAutoMixRetries(attempt + 1);
+        } else {
+          state.autoMixAttemptedForTurn = true;
+        }
+      }, 600);
+    }, delay);
+  }
+
   function triggerPlay(allowAutoMix) {
     ensureFullInternalVolume();
     if (isActuallyPlaying()) {
@@ -796,14 +819,7 @@
     }
 
     if (allowAutoMix && state.autoMix && !state.autoMixAttemptedForTurn) {
-      clearTimeout(state.autoMixTimer);
-      state.autoMixTimer = setTimeout(() => {
-        if (state.mode === 'live' && !isActuallyPlaying() && !isAuthPage()) {
-          state.autoMixAttemptedForTurn = true;
-          triggerStartMix();
-          setTimeout(syncTrackAndState, 600);
-        }
-      }, 900);
+      scheduleAutoMixRetries(0);
     }
     setTimeout(syncTrackAndState, 250);
     return acted;

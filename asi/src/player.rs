@@ -30,12 +30,19 @@ use windows::Win32::Foundation::{HWND as WinHwnd, RECT as WinRect};
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows_core::{Interface, HSTRING, PCWSTR, PWSTR};
-use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
     CreateFontW, CreateSolidBrush, DeleteObject, GetStockObject, SetBkColor, SetTextColor,
     DEFAULT_GUI_FONT, HBRUSH, HDC, HFONT,
 };
-use windows_sys::Win32::System::Threading::WaitForSingleObject;
+use windows_sys::Win32::System::JobObjects::{
+    AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+    SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+};
+use windows_sys::Win32::System::Threading::{
+    OpenProcess, WaitForSingleObject, PROCESS_SET_QUOTA, PROCESS_TERMINATE,
+};
 use windows_sys::Win32::UI::Controls::{
     InitCommonControlsEx, ICC_BAR_CLASSES, INITCOMMONCONTROLSEX, TBM_SETPOS, TBM_SETRANGE,
     TBM_SETTICFREQ,
@@ -86,6 +93,7 @@ const ID_BTN_MIX: usize = 1004;
 const ID_BTN_MUSIC: usize = 1005;
 const ID_BTN_EXT: usize = 1006;
 const ID_BTN_RESET_MIXER: usize = 1007;
+const ID_CHK_SHOW_START: usize = 1008;
 
 const IDM_OPEN: usize = 2001;
 const IDM_MIX: usize = 2002;
@@ -95,6 +103,7 @@ const IDM_ADBLOCK: usize = 2005;
 const IDM_EXTENSIONS: usize = 2006;
 const IDM_RELOAD: usize = 2007;
 const IDM_RESET_MIXER: usize = 2008;
+const IDM_SHOW_START: usize = 2009;
 
 const TRAY_UID: u32 = 1;
 
@@ -309,6 +318,71 @@ fn save_adblock_pref(profile: &Path, enabled: bool) {
     let _ = std::fs::write(profile.join("adblock.txt"), if enabled { "1" } else { "0" });
 }
 
+fn read_show_on_start_pref(profile: &Path) -> bool {
+    match std::fs::read_to_string(profile.join("show_on_start.txt")) {
+        Ok(s) => {
+            let t = s.trim();
+            !(t == "0" || t.eq_ignore_ascii_case("false"))
+        }
+        Err(_) => true,
+    }
+}
+
+fn save_show_on_start_pref(profile: &Path, enabled: bool) {
+    let _ = std::fs::write(
+        profile.join("show_on_start.txt"),
+        if enabled { "1" } else { "0" },
+    );
+}
+
+/// Bind the embedded msedgewebview2.exe root process to a KILL_ON_JOB_CLOSE Win32 Job Object so
+/// Windows always cleans up WebView2 and releases `%LOCALAPPDATA%\VKRadio\Profile\` even after a
+/// game crash or Alt+F4.
+fn attach_kill_on_close_job(pid: u32) -> HANDLE {
+    if pid == 0 || pid == std::process::id() {
+        return std::ptr::null_mut();
+    }
+    unsafe {
+        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        if job.is_null() {
+            log("player: CreateJobObjectW failed");
+            return std::ptr::null_mut();
+        }
+        let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        if SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            &info as *const _ as *const core::ffi::c_void,
+            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+        ) == 0
+        {
+            log("player: SetInformationJobObject(KILL_ON_JOB_CLOSE) failed");
+            CloseHandle(job);
+            return std::ptr::null_mut();
+        }
+        let proc = OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, 0, pid);
+        if proc.is_null() {
+            log(&format!("player: OpenProcess({pid}) failed for job assignment"));
+            CloseHandle(job);
+            return std::ptr::null_mut();
+        }
+        let ok = AssignProcessToJobObject(job, proc) != 0;
+        CloseHandle(proc);
+        if !ok {
+            log(&format!(
+                "player: AssignProcessToJobObject({pid}) skipped (nested jobs unavailable)"
+            ));
+            CloseHandle(job);
+            return std::ptr::null_mut();
+        }
+        log(&format!(
+            "player: bound WebView2 browser pid {pid} to KILL_ON_JOB_CLOSE job"
+        ));
+        job
+    }
+}
+
 fn read_start_url(profile: &Path) -> String {
     if let Ok(s) = std::fs::read_to_string(profile.join("last_url.txt")) {
         let u = s.trim();
@@ -339,6 +413,7 @@ struct UiState {
     hwnd_slider: HWND,
     hwnd_vol_val: HWND,
     hwnd_adblock: HWND,
+    hwnd_show_start: HWND,
     hwnd_btn_mix: HWND,
     hwnd_btn_music: HWND,
     hwnd_btn_ext: HWND,
@@ -349,6 +424,7 @@ struct UiState {
     icon_big: HICON,
     icon_small: HICON,
     tray_added: bool,
+    webview_job: HANDLE,
 
     profile: PathBuf,
     extensions: PathBuf,
@@ -362,6 +438,7 @@ struct UiState {
     bridge_loaded: bool,
     configured: bool,
     adblock: bool,
+    show_on_start: bool,
     album_art: bool,
     auto_mix: bool,
     volume_db: f32,
@@ -422,8 +499,10 @@ impl UiState {
                 bottom: rc.bottom.max(TOOLBAR_H + 1),
             };
             let _ = ctrl.SetBounds(bounds);
-            let vis = IsWindowVisible(self.hwnd) != 0 && IsIconic(self.hwnd) == 0;
-            let _ = ctrl.SetIsVisible(vis);
+            // Keep WebView2 controller awake even while the parent HWND is hidden via SW_HIDE so
+            // vk.com/music finishes loading and WebAudio/WASAPI audio sessions activate reliably on
+            // 2nd launch when the user unchecks "Окно при старте".
+            let _ = ctrl.SetIsVisible(!self.exiting);
         }
     }
 
@@ -431,13 +510,14 @@ impl UiState {
         unsafe {
             let mut rc: RECT = std::mem::zeroed();
             GetClientRect(self.hwnd, &mut rc);
-            let w = rc.right.max(640);
+            let w = rc.right.max(930);
             let y = 9;
 
-            let _ = SetWindowPos(self.hwnd_lbl_vol, std::ptr::null_mut(), 10, y + 3, 78, 22, SWP_NOZORDER);
-            let _ = SetWindowPos(self.hwnd_slider, std::ptr::null_mut(), 90, 7, 150, 28, SWP_NOZORDER);
-            let _ = SetWindowPos(self.hwnd_vol_val, std::ptr::null_mut(), 244, y + 3, 66, 22, SWP_NOZORDER);
-            let _ = SetWindowPos(self.hwnd_adblock, std::ptr::null_mut(), 318, y + 1, 108, 24, SWP_NOZORDER);
+            let _ = SetWindowPos(self.hwnd_lbl_vol, std::ptr::null_mut(), 10, y + 3, 72, 22, SWP_NOZORDER);
+            let _ = SetWindowPos(self.hwnd_slider, std::ptr::null_mut(), 84, 7, 130, 28, SWP_NOZORDER);
+            let _ = SetWindowPos(self.hwnd_vol_val, std::ptr::null_mut(), 218, y + 3, 62, 22, SWP_NOZORDER);
+            let _ = SetWindowPos(self.hwnd_adblock, std::ptr::null_mut(), 284, y + 1, 102, 24, SWP_NOZORDER);
+            let _ = SetWindowPos(self.hwnd_show_start, std::ptr::null_mut(), 392, y + 1, 144, 24, SWP_NOZORDER);
 
             // Right-aligned action buttons
             let mut rx = w - 10;
@@ -485,6 +565,20 @@ impl UiState {
         if self.bridge_loaded {
             self.post_js(if enabled { "adblock_on" } else { "adblock_off" });
         }
+    }
+
+    fn set_show_on_start(&mut self, enabled: bool) {
+        self.show_on_start = enabled;
+        save_show_on_start_pref(&self.profile, enabled);
+        unsafe {
+            SendMessageW(
+                self.hwnd_show_start,
+                BM_SETCHECK,
+                if enabled { 1 } else { 0 },
+                0,
+            );
+        }
+        log(&format!("player: show_on_start -> {enabled}"));
     }
 
     fn open_extensions_folder(&self) {
@@ -552,6 +646,16 @@ impl UiState {
                 menu,
                 IDM_ADBLOCK as u32,
                 MF_BYCOMMAND | if self.adblock { MF_CHECKED } else { MF_UNCHECKED },
+            );
+            add(
+                IDM_SHOW_START,
+                "Открывать окно при запуске игры",
+                MF_STRING | if self.show_on_start { MF_CHECKED } else { MF_UNCHECKED },
+            );
+            CheckMenuItem(
+                menu,
+                IDM_SHOW_START as u32,
+                MF_BYCOMMAND | if self.show_on_start { MF_CHECKED } else { MF_UNCHECKED },
             );
             add(IDM_EXTENSIONS, "Папка расширений…", MF_STRING);
             add(IDM_RELOAD, "Обновить страницу", MF_STRING);
@@ -682,11 +786,18 @@ impl UiState {
         self.exiting = true;
         if let Some(ctrl) = self.controller.take() {
             unsafe {
+                let _ = ctrl.SetIsVisible(false);
                 let _ = ctrl.Close();
             }
         }
         self.webview = None;
         self.env = None;
+        if !self.webview_job.is_null() {
+            unsafe {
+                CloseHandle(self.webview_job);
+            }
+            self.webview_job = std::ptr::null_mut();
+        }
         if self.tray_added {
             unsafe {
                 let mut nid: NOTIFYICONDATAW = std::mem::zeroed();
@@ -806,11 +917,19 @@ fn configure_webview(
     let web: ICoreWebView2 = unsafe { ctrl.CoreWebView2()? };
 
     // Notify link.rs immediately of the isolated msedgewebview2.exe PID for WASAPI Process Loopback
+    // and bind it to a KILL_ON_JOB_CLOSE job so crashes/Alt+F4 never leave a locked profile behind.
     let mut browser_pid: u32 = 0;
     unsafe {
         let _ = web.BrowserProcessId(&mut browser_pid);
     }
     if browser_pid != 0 {
+        let job = attach_kill_on_close_job(browser_pid);
+        if !job.is_null() {
+            let old = std::mem::replace(&mut state_rc.borrow_mut().webview_job, job);
+            if !old.is_null() {
+                unsafe { CloseHandle(old) };
+            }
+        }
         let _ = state_rc.borrow().events.send(PlayerEvent::EnginePid(browser_pid));
     }
 
@@ -1063,6 +1182,7 @@ fn run_sta_thread(
     let _ = std::fs::create_dir_all(&extensions);
     let configured = profile.join("configured").is_file();
     let adblock_on = read_adblock_pref(&profile);
+    let show_on_start = read_show_on_start_pref(&profile);
 
     unsafe {
         let icc = INITCOMMONCONTROLSEX {
@@ -1173,6 +1293,12 @@ fn run_sta_thread(
         WS_TABSTOP | BS_AUTOCHECKBOX as u32,
         ID_CHK_ADBLOCK,
     );
+    let hwnd_show_start = make_ctrl(
+        "BUTTON",
+        "Окно при старте",
+        WS_TABSTOP | BS_AUTOCHECKBOX as u32,
+        ID_CHK_SHOW_START,
+    );
     let hwnd_btn_mix = make_ctrl("BUTTON", "Моя волна", WS_TABSTOP | BS_PUSHBUTTON as u32, ID_BTN_MIX);
     let hwnd_btn_music = make_ctrl("BUTTON", "VK Музыка", WS_TABSTOP | BS_PUSHBUTTON as u32, ID_BTN_MUSIC);
     let hwnd_btn_ext = make_ctrl("BUTTON", "Расширения", WS_TABSTOP | BS_PUSHBUTTON as u32, ID_BTN_EXT);
@@ -1191,6 +1317,12 @@ fn run_sta_thread(
             hwnd_adblock,
             BM_SETCHECK,
             if adblock_on { 1 } else { 0 },
+            0,
+        );
+        SendMessageW(
+            hwnd_show_start,
+            BM_SETCHECK,
+            if show_on_start { 1 } else { 0 },
             0,
         );
     }
@@ -1213,6 +1345,7 @@ fn run_sta_thread(
         hwnd_slider,
         hwnd_vol_val,
         hwnd_adblock,
+        hwnd_show_start,
         hwnd_btn_mix,
         hwnd_btn_music,
         hwnd_btn_ext,
@@ -1223,6 +1356,7 @@ fn run_sta_thread(
         icon_big,
         icon_small,
         tray_added,
+        webview_job: std::ptr::null_mut(),
         profile,
         extensions,
         events,
@@ -1233,6 +1367,7 @@ fn run_sta_thread(
         bridge_loaded: false,
         configured,
         adblock: adblock_on,
+        show_on_start,
         album_art: cfg.album_art,
         auto_mix: cfg.auto_mix,
         volume_db: cfg.initial_volume_db,
@@ -1249,9 +1384,14 @@ fn run_sta_thread(
 
     state_rc.borrow().layout_toolbar();
 
-    // First run (no VK session yet): reveal login window; subsequent runs stay hidden in tray
-    if !configured {
+    // Open the VK Music window on startup by default (or until the user unchecks "Окно при старте").
+    if !configured || show_on_start {
         state_rc.borrow_mut().show_window();
+    } else {
+        state_rc.borrow().show_tray_balloon(
+            "VK Music · Запущен в трее",
+            "Нажмите на значок VK Music в трее, чтобы открыть окно плеера.",
+        );
     }
 
     hwnd_slot.store(hwnd as isize, Ordering::Release);
@@ -1295,7 +1435,7 @@ unsafe extern "system" fn wnd_proc(
         }
         WM_GETMINMAXINFO => {
             let mmi = &mut *(lparam as *mut MINMAXINFO);
-            mmi.ptMinTrackSize.x = 760;
+            mmi.ptMinTrackSize.x = 930;
             mmi.ptMinTrackSize.y = 480;
             0
         }
@@ -1326,6 +1466,10 @@ unsafe extern "system" fn wnd_proc(
                 ID_CHK_ADBLOCK => {
                     let checked = SendMessageW(st.hwnd_adblock, BM_GETCHECK, 0, 0) != 0;
                     st.set_adblock(checked);
+                }
+                ID_CHK_SHOW_START => {
+                    let checked = SendMessageW(st.hwnd_show_start, BM_GETCHECK, 0, 0) != 0;
+                    st.set_show_on_start(checked);
                 }
                 ID_BTN_MIX | IDM_MIX => {
                     if st.bridge_loaded {
@@ -1363,6 +1507,10 @@ unsafe extern "system" fn wnd_proc(
                 IDM_ADBLOCK => {
                     let next = !st.adblock;
                     st.set_adblock(next);
+                }
+                IDM_SHOW_START => {
+                    let next = !st.show_on_start;
+                    st.set_show_on_start(next);
                 }
                 IDM_RELOAD => {
                     if let Some(web) = st.webview.as_ref() {
@@ -1433,5 +1581,18 @@ mod tests {
         assert!(VK_BRIDGE_JS.len() > 20_000);
         assert!(VK_ICO_BYTES.len() > 10_000);
         assert_eq!(&VK_ICO_BYTES[0..4], &[0, 0, 1, 0]);
+    }
+
+    #[test]
+    fn show_on_start_pref_defaults_true_and_roundtrips() {
+        let dir = std::env::temp_dir().join(format!("vk_radio_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(read_show_on_start_pref(&dir));
+        save_show_on_start_pref(&dir, false);
+        assert!(!read_show_on_start_pref(&dir));
+        save_show_on_start_pref(&dir, true);
+        assert!(read_show_on_start_pref(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
