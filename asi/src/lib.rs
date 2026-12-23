@@ -358,7 +358,6 @@ fn start_up() -> u32 {
             env!("CARGO_PKG_VERSION"),
             our_dir().display()
         ));
-        updater::cleanup_old_binaries();
         let name: Vec<u16> = format!("Local\\vk_radio_{}", std::process::id())
             .encode_utf16()
             .chain(Some(0))
