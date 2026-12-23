@@ -713,6 +713,7 @@
     } catch {}
     for (const el of state.mediaElements) {
       try {
+        el.muted = true;
         if (!el.paused) { el.pause(); acted = true; }
       } catch {}
     }

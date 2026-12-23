@@ -623,6 +623,36 @@ impl Output {
         }
     }
 
+    /// Silently keep any active embedded WebView2 sessions ducked at `V_LOW` (-80 dB) even while
+    /// the in-game station is off, so pause tails, VK notification pings, or background media never
+    /// blast out of desktop speakers while walking on foot.
+    pub fn keep_ducked(&mut self) {
+        unsafe {
+            let sessions = player_sessions(true);
+            for v in sessions {
+                let Ok(level) = v.GetMasterVolume() else { continue };
+                let Ok(muted) = v.GetMute().map(|b| b.as_bool()) else { continue };
+                if !muted && (level - V_LOW).abs() <= V_LOW * 0.5 {
+                    continue;
+                }
+                if muted {
+                    let _ = v.SetMute(false, std::ptr::null());
+                }
+                if (level - V_LOW).abs() > V_LOW * 0.5 {
+                    if v.SetMasterVolume(V_LOW, std::ptr::null()).is_ok()
+                        && self.original.len() < 64
+                    {
+                        self.original.push((
+                            v,
+                            if level <= V_LOW * 1.5 { 1.0 } else { level },
+                            muted,
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
     pub fn restore_now(&mut self) {
         route(false);
         COMP.store(1.0f32.to_bits(), Ordering::SeqCst);

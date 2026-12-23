@@ -405,7 +405,9 @@ fn run(toml: String, custom_icon_ready: bool) {
     let mut toast_until: Option<Instant> = None;
 
     let mut ready = false;
+    let mut manual_unmuted = false;
     let mut next_prepare = Instant::now();
+    let mut next_duck_guard = Instant::now();
     let mut sent_mode = "";
     let mut mode_since = Instant::now();
     let mut last_want = false;
@@ -461,6 +463,7 @@ fn run(toml: String, custom_icon_ready: bool) {
                     }
                 }
                 PlayerEvent::ResetMixer100 => {
+                    manual_unmuted = true;
                     mixer.restore_now();
                     crate::inject::reset_player_mixer_100();
                     log("link: reset WebView2 Windows mixer sessions to 100%");
@@ -500,12 +503,17 @@ fn run(toml: String, custom_icon_ready: bool) {
         let available = crate::inject::installed() && crate::beat::available();
 
         if want_audio && available && Instant::now() >= next_prepare {
+            manual_unmuted = false;
             ready = mixer.prepare();
             next_prepare = Instant::now() + Duration::from_millis(if ready { 850 } else { 190 });
         }
         if !want_audio || !available {
             ready = false;
             next_prepare = Instant::now();
+            if !manual_unmuted && Instant::now() >= next_duck_guard {
+                mixer.keep_ducked();
+                next_duck_guard = Instant::now() + Duration::from_millis(600);
+            }
         }
 
         let desired_mode = if !want_audio {
@@ -522,9 +530,9 @@ fn run(toml: String, custom_icon_ready: bool) {
             ));
             crate::inject::route(ready && want_now);
             player.send(PlayerCmd::Mode(desired_mode));
-            if desired_mode == "off" {
-                mixer.restore_now();
-            }
+            // Do NOT call mixer.restore_now() here: restoring WebView2 to 100% desktop volume
+            // before async JS triggerPause() drains causes a ~0.5-1s loud desktop audio blast
+            // when exiting a car or walking on foot, and lets background VK sounds leak at 100%.
             sent_mode = desired_mode;
             mode_since = Instant::now();
         } else {
