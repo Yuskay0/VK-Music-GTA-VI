@@ -11,7 +11,7 @@ Adds a live **VK Music** radio station to GTA VI's radio wheel, routed directly 
 
 **[Download Installer (Install-VK-Music.cmd)](https://github.com/Yuskay0/VK-Music-GTA-VI/releases/latest/download/Install-VK-Music.cmd)** · **[Download ZIP](https://github.com/Yuskay0/VK-Music-GTA-VI/releases/latest/download/VK-Radio-win-x64.zip)** · [All Releases](https://github.com/Yuskay0/VK-Music-GTA-VI/releases)
 
-> Also featured on **[LibertyCity.ru](https://libertycity.ru/files/gta-6/250903-vk-music-radiostancija-vk-muzyki-na.html)**. Source code and the latest releases are always available here on GitHub.
+> Also featured on **[LibertyCity.ru](https://libertycity.ru/files/gta-6/250903-vk-music-radiostancija-vk-muzyki-na.html)**. Author on LibertyCity: **[Yuskay0](https://libertycity.ru/user/Yuskay0/)**. Source code and the latest releases are always available here on GitHub.
 
 ![VK Music on GTA VI's radio wheel with live cover art and track info](docs/screenshot.png)
 
